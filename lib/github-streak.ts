@@ -1,12 +1,18 @@
 import "server-only";
 import https from "node:https";
 
+export interface GitHubHeatmapDay {
+  date: string;
+  level: number;
+}
+
 export interface GitHubStreakResult {
   streakCount: number;
   bestStreak: number;
   committedToday: boolean;
   weekActivity: boolean[]; // Mon..Sun (current UTC week)
   totalCommits: number;
+  heatmap: GitHubHeatmapDay[];
 }
 
 export interface GitHubProfileStats {
@@ -65,13 +71,15 @@ function parseIsoDayUtc(dateStr: string): number | null {
 
 export function parseContributionsCalendar(html: string): GitHubStreakResult | null {
   const activeDaySet = new Set<number>();
+  const dayLevels = new Map<number, { date: string; level: number }>();
   const allDays: number[] = [];
 
   const tagRe = /<(?:td|rect)[^>]*data-date="(\d{4}-\d{2}-\d{2})"[^>]*>/g;
   let match: RegExpExecArray | null;
   while ((match = tagRe.exec(html)) !== null) {
     const tag = match[0];
-    const dayMs = parseIsoDayUtc(match[1]);
+    const dateStr = match[1];
+    const dayMs = parseIsoDayUtc(dateStr);
     if (dayMs === null) continue;
     allDays.push(dayMs);
 
@@ -79,6 +87,8 @@ export function parseContributionsCalendar(html: string): GitHubStreakResult | n
     const countMatch = tag.match(/data-count="(\d+)"/);
     const level = levelMatch ? Number(levelMatch[1]) : 0;
     const count = countMatch ? Number(countMatch[1]) : 0;
+    const effectiveLevel = level > 0 ? Math.min(4, level) : count > 0 ? 1 : 0;
+    dayLevels.set(dayMs, { date: dateStr, level: effectiveLevel });
     if (level > 0 || count > 0) {
       activeDaySet.add(dayMs);
     }
@@ -126,12 +136,17 @@ export function parseContributionsCalendar(html: string): GitHubStreakResult | n
     activeDaySet.has(mondayMs + idx * DAY_MS)
   );
 
+  const sortedDays = Array.from(dayLevels.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([, entry]) => entry);
+
   return {
     streakCount,
     bestStreak,
     committedToday,
     weekActivity,
     totalCommits,
+    heatmap: sortedDays.slice(-182),
   };
 }
 
