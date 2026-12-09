@@ -456,20 +456,26 @@ export function ProfileShell({ data }: { data: ProfileShellData }) {
           </span>
         </Link>
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#FFB020]/40 bg-[#FFB020]/10 px-2.5 py-1 text-xs font-bold text-[#FFB020]">
-            <Flame size={12} />
-            {data.streakCount}d
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold ${
+              data.streakCount > 0
+                ? "border-[#FFB020]/40 bg-[#FFB020]/10 text-[#FFB020]"
+                : "border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#7DD3FC]"
+            }`}
+          >
+            <StreakGlyph streakCount={data.streakCount} size={16} />
+            {data.streakCount > 0 ? `${data.streakCount}d` : "Frozen"}
           </span>
-          <Avatar username={data.username} avatarUrl={data.avatarUrl} size={30} />
+          <Avatar username={data.username} avatarUrl={avatarUrl || undefined} size={30} />
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-[1440px] min-w-0 gap-6 px-4 pb-24 pt-4 lg:px-6 lg:py-6">
+      <div className="flex w-full min-w-0 gap-6 pb-24 pt-4 lg:py-6">
         {/* Left Sidebar (Desktop) */}
         <aside
           className={`hidden shrink-0 flex-col justify-between self-start lg:sticky lg:top-6 lg:flex ${
             collapsed ? "w-[78px]" : "w-[248px]"
-          } h-[calc(100vh-3rem)] rounded-2xl border border-[#1E2936] bg-[#121820] p-3.5 transition-[width] duration-200`}
+          } h-[calc(100vh-3rem)] rounded-2xl bg-black p-3.5 transition-[width] duration-200`}
         >
           <div>
             <div
@@ -578,13 +584,17 @@ export function ProfileShell({ data }: { data: ProfileShellData }) {
               }`}
             >
               <Link href="/profile" className="flex min-w-0 items-center gap-2.5">
-                <Avatar username={data.username} avatarUrl={data.avatarUrl} size={34} />
+                <Avatar username={data.username} avatarUrl={avatarUrl || undefined} size={34} />
                 {!collapsed && (
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-[#F4F7F5]">@{data.username}</p>
-                    <p className="flex items-center gap-1 text-xs text-[#FFB020]">
-                      <Flame size={11} />
-                      {data.streakCount}d streak · {data.points} pts
+                    <p
+                      className={`flex items-center gap-1.5 text-xs ${
+                        data.streakCount > 0 ? "text-[#FFB020]" : "text-[#7DD3FC]"
+                      }`}
+                    >
+                      <StreakGlyph streakCount={data.streakCount} size={15} />
+                      {data.streakCount > 0 ? `${data.streakCount}d streak` : "Frozen"} · {data.points} pts
                     </p>
                   </div>
                 )}
@@ -602,8 +612,8 @@ export function ProfileShell({ data }: { data: ProfileShellData }) {
           </div>
         </aside>
 
-        {/* Center Column */}
-        <main className="min-w-0 flex-1 space-y-5">
+        {/* Main Profile Workspace */}
+        <main className="min-w-0 flex-1 space-y-6 px-4 lg:px-0 lg:pr-6">
           {data.loadError && (
             <div
               role="alert"
@@ -613,522 +623,782 @@ export function ProfileShell({ data }: { data: ProfileShellData }) {
             </div>
           )}
 
-          {/* Profile Header Card */}
-          <section className="relative rounded-2xl border border-[#1E2936] bg-gradient-to-br from-[#141D28] via-[#121820] to-[#0E141B] p-6">
-            {/* Floating Neptune Shield Card (kept commented for future use)
-            <div className="mb-6 flex justify-center md:pointer-events-auto md:absolute md:-top-6 md:right-5 md:z-20 md:mb-0">
-              <FifaProfileCard
-                name={displayName}
-                username={data.username}
-                avatarUrl={data.avatarUrl}
-                ovr={data.ovr}
-                bestStreak={data.bestStreak}
-                topLanguage={data.topLanguages[0]}
-                axes={data.skillRadar}
-              />
+          {/* Editorial Hero: Atmospheric Aurora Banner + Overlapping Squircle Avatar */}
+          <section className="relative">
+            {/* Cover Banner */}
+            <div className="group relative h-60 w-full overflow-hidden rounded-2xl bg-black sm:h-[272px]">
+              {coverUrl ? (
+                <img
+                  src={coverUrl}
+                  alt="Profile cover"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                />
+              ) : (
+                <>
+                  <div
+                    className="pointer-events-none absolute -left-16 -top-12 h-56 w-80 rounded-full opacity-35 blur-3xl"
+                    style={{ background: "radial-gradient(circle, #2DD4BF 0%, transparent 70%)" }}
+                  />
+                  <div
+                    className="pointer-events-none absolute left-1/3 -top-16 h-60 w-96 rounded-full opacity-25 blur-3xl"
+                    style={{ background: "radial-gradient(circle, #1FD073 0%, transparent 70%)" }}
+                  />
+                  <div
+                    className="pointer-events-none absolute -right-12 -top-10 h-52 w-72 rounded-full opacity-25 blur-3xl"
+                    style={{ background: "radial-gradient(circle, #38BDF8 0%, transparent 70%)" }}
+                  />
+                </>
+              )}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black via-black/40 to-transparent" />
+
+              {/* Edit Profile & Share Buttons (Top Left of Cover, Liquid Glass) */}
+              <div className="absolute left-5 top-5 z-20 flex flex-col items-start gap-2">
+                <button
+                  type="button"
+                  onClick={openEditModal}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/[0.11] px-3.5 py-1.5 text-xs font-bold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150 transition-all duration-150 hover:-translate-y-0.5 hover:border-white/40 hover:bg-white/[0.18] active:translate-y-0"
+                >
+                  <Pencil size={12} />
+                  Edit Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyProfileLink}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/[0.11] px-3.5 py-1.5 text-xs font-bold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150 transition-all duration-150 hover:-translate-y-0.5 hover:border-white/40 hover:bg-white/[0.18] active:translate-y-0"
+                >
+                  {copiedProfileLink ? (
+                    <>
+                      <Check size={12} className="text-[#4ADE80]" />
+                      <span className="text-[#4ADE80]">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 size={12} />
+                      <span>Share</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Overlaid Identity Meta & Bio on Cover (top-right, inset from corner, transparent bg) */}
+              <div className="absolute right-6 top-6 z-20 max-w-md bg-transparent text-right drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)] sm:right-10 sm:top-7">
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-[#C7D3DF]">
+                  <a
+                    href={data.profileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#1FD073] hover:underline"
+                  >
+                    @{data.username}
+                    <ExternalLink size={11} />
+                  </a>
+                  {data.githubJoinedAt && (
+                    <span>
+                      GitHub since{" "}
+                      {new Intl.DateTimeFormat("en-US", {
+                        dateStyle: "medium",
+                      }).format(new Date(data.githubJoinedAt))}
+                    </span>
+                  )}
+                  {data.memberSince && (
+                    <span>
+                      Neptune since{" "}
+                      {new Intl.DateTimeFormat("en-US", {
+                        dateStyle: "medium",
+                      }).format(new Date(data.memberSince))}
+                    </span>
+                  )}
+                </div>
+
+                {bio && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#E2E8F0] sm:text-sm">
+                    {bio}
+                  </p>
+                )}
+              </div>
             </div>
-            */}
 
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="flex items-start gap-4">
-                <Avatar username={data.username} avatarUrl={data.avatarUrl} size={74} />
-                <div>
-                  {editingName ? (
-                    <form onSubmit={handleSaveName} className="mb-1 flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={draftName}
-                        onChange={(e) => setDraftName(e.target.value)}
-                        maxLength={80}
-                        aria-label="Display name"
-                        className="rounded-lg border border-[#243242] bg-[#0A0E12] px-3 py-1 text-base font-bold text-[#F4F7F5] focus:border-[#1FD073] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={savingName}
-                        aria-label="Save name"
-                        className="inline-flex size-8 items-center justify-center rounded-lg bg-[#1FD073] text-[#052E16] disabled:opacity-60"
-                      >
-                        <Check size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingName(false);
-                          setDraftName(displayName);
-                          setNameError(null);
-                        }}
-                        aria-label="Cancel name edit"
-                        className="inline-flex size-8 items-center justify-center rounded-lg border border-[#243242] bg-[#0A0E12] text-[#9CB0C4]"
-                      >
-                        <X size={15} />
-                      </button>
-                    </form>
-                  ) : (
-                    <div className="mb-0.5 flex items-center gap-2">
-                      <h1
-                        className="text-2xl font-bold tracking-tight text-[#F4F7F5]"
-                        style={{ fontFamily: "var(--font-display), sans-serif" }}
-                      >
-                        {displayName}
-                      </h1>
-                      <BadgeCheck size={18} className="text-[#1FD073]" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDraftName(displayName);
-                          setEditingName(true);
-                          setNameError(null);
-                        }}
-                        aria-label="Edit display name"
-                        title="Edit display name"
-                        className="inline-flex size-7 items-center justify-center rounded-lg border border-[#243242] bg-[#0A0E12] text-[#9CB0C4] transition-colors hover:border-[#1FD073] hover:text-[#1FD073]"
-                      >
-                        <Pencil size={12} />
-                      </button>
-                    </div>
-                  )}
-
-                  {nameError && (
-                    <p role="alert" className="mb-1 text-xs text-[#FF5C7A]">
-                      {nameError}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#9CB0C4]">
-                    <a
-                      href={data.profileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-[#1FD073] hover:underline"
+            {/* Centered Circular Avatar + Header */}
+            <div className="relative z-30 px-2 sm:px-5">
+              <div className="relative z-30 -mt-28 mb-4 flex justify-center sm:-mt-[120px]">
+                <div className="group/pfp relative inline-flex justify-center">
+                  <Avatar
+                    username={data.username}
+                    avatarUrl={avatarUrl || undefined}
+                    size={108}
+                    rounded="full"
+                    className="cursor-zoom-in bg-black ring-4 ring-black shadow-2xl transition-transform duration-200 ease-out group-hover/pfp:scale-95"
+                  />
+                  {avatarUrl && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-1/2 top-0 z-50 size-[432px] max-w-[85vw] max-h-[85vw] -translate-x-1/2 origin-top scale-[0.26] overflow-hidden rounded-2xl bg-black opacity-0 shadow-[0_28px_70px_rgba(0,0,0,0.92)] ring-1 ring-white/15 transition-[transform,opacity] delay-0 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/pfp:scale-100 group-hover/pfp:opacity-100 group-hover/pfp:delay-200"
                     >
-                      @{data.username}
-                      <ExternalLink size={11} />
-                    </a>
-                    {data.githubJoinedAt && (
-                      <span>
-                        GitHub since{" "}
-                        {new Intl.DateTimeFormat("en-US", {
-                          dateStyle: "medium",
-                        }).format(new Date(data.githubJoinedAt))}
-                      </span>
-                    )}
-                    {data.memberSince && (
-                      <span>
-                        Neptune since{" "}
-                        {new Intl.DateTimeFormat("en-US", {
-                          dateStyle: "medium",
-                        }).format(new Date(data.memberSince))}
-                      </span>
-                    )}
-                  </div>
-                  {editingBio ? (
-                    <form onSubmit={handleSaveBio} className="mt-2.5 max-w-lg space-y-2">
-                      <textarea
-                        value={draftBio}
-                        onChange={(e) => setDraftBio(e.target.value)}
-                        maxLength={280}
-                        rows={2}
-                        placeholder="Write a short developer bio..."
-                        aria-label="Developer bio"
-                        className="w-full rounded-xl border border-[#243242] bg-[#0A0E12] px-3 py-2 text-xs text-[#F4F7F5] placeholder-[#7B8FA3] focus:border-[#1FD073] focus:outline-none"
+                      <img
+                        src={avatarUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-contain"
                       />
-                      {bioError && (
-                        <p role="alert" className="text-xs text-[#FF5C7A]">
-                          {bioError}
-                        </p>
-                      )}
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#7B8FA3]">{draftBio.length}/280</span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingBio(false);
-                              setDraftBio(bio);
-                              setBioError(null);
-                            }}
-                            className="rounded-lg border border-[#243242] bg-[#0A0E12] px-3 py-1 text-xs font-semibold text-[#9CB0C4]"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={savingBio}
-                            className="rounded-lg bg-[#1FD073] px-3 py-1 text-xs font-bold text-[#052E16] disabled:opacity-60"
-                          >
-                            {savingBio ? "Saving…" : "Save bio"}
-                          </button>
-                        </div>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="mt-2 flex items-start gap-2">
-                      <p className="max-w-lg text-xs text-[#C7D3DF]">
-                        {bio || <span className="text-[#7B8FA3]">No bio yet.</span>}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDraftBio(bio);
-                          setEditingBio(true);
-                          setBioError(null);
-                        }}
-                        aria-label={bio ? "Edit bio" : "Add bio"}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#243242] bg-[#0A0E12] px-2 py-0.5 text-[11px] font-semibold text-[#9CB0C4] transition-colors hover:border-[#1FD073] hover:text-[#1FD073]"
-                      >
-                        <Pencil size={10} />
-                        {bio ? "Edit bio" : "Add bio"}
-                      </button>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleSyncGitHub}
-                  disabled={syncing}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#243242] bg-[#0A0E12] px-3.5 py-2 text-xs font-bold text-[#9CB0C4] transition-colors hover:border-[#1FD073] hover:text-[#1FD073] disabled:opacity-60"
-                >
-                  <RefreshCw size={13} className={syncing ? "animate-spin" : ""} />
-                  {syncing ? "Syncing…" : "Sync GitHub"}
-                </button>
-                <Link
-                  href="/scan"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1FD073] px-4 py-2 text-xs font-bold text-[#052E16] shadow-[0_3px_0_0_#118B4B] transition-transform hover:-translate-y-0.5 active:translate-y-0"
-                >
-                  <Plus size={14} strokeWidth={2.6} />
-                  Scan a repo
-                </Link>
-              </div>
-            </div>
+              {/* Centered Identity + Seal Badges + Horizontal Stats */}
+              <div className="flex flex-col items-center gap-5 text-center">
+                <div className="flex w-full max-w-2xl flex-col items-center">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <h1
+                      className="text-2xl font-bold tracking-tight text-[#F4F7F5] sm:text-3xl"
+                      style={{ fontFamily: "var(--font-display), sans-serif" }}
+                    >
+                      {displayName}
+                    </h1>
+                    <span
+                      className={`inline-flex items-center rounded-xl px-2.5 py-0.5 font-mono text-[11px] font-black tracking-wider ${tier.badgeClass}`}
+                    >
+                      {tier.label}
+                    </span>
+                    <span
+                      title="Verified"
+                      className="inline-flex size-5 items-center justify-center rounded-full bg-[#3898FF] text-white"
+                    >
+                      <Check size={12} strokeWidth={3.2} />
+                    </span>
+                  </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12]/90 p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                  <Sparkles size={12} className="text-[#2DD4BF]" />
-                  OVR Rating
-                </p>
-                <p className={`mt-1 text-xl font-extrabold tabular-nums ${tier.textClass}`}>
-                  {data.ovr}
-                  <span className="text-xs font-semibold text-[#7B8FA3]">/100</span>
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12]/90 p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                  <GitCommitHorizontal size={12} className="text-[#1FD073]" />
-                  Total Commits
-                </p>
-                <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F7F5]">
-                  {data.totalCommits.toLocaleString()}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12]/90 p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                  <GitPullRequest size={12} className="text-[#8FDCFF]" />
-                  Pull Requests
-                </p>
-                <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F7F5]">
-                  {data.totalPRs.toLocaleString()}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12]/90 p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                  <FolderGit2 size={12} className="text-[#FFB020]" />
-                  Repositories
-                </p>
-                <p className="mt-1 text-xl font-extrabold tabular-nums text-[#F4F7F5]">
-                  {data.totalRepos.toLocaleString()}
-                </p>
+                  {/* Action Pills */}
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                    <Link
+                      href="/scan"
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1FD073] px-5 py-2 text-base font-extrabold text-[#052E16] shadow-[0_3px_0_0_#118B4B] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0"
+                    >
+                      {/* Apple SF-Symbols style viewfinder scan icon */}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.3}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-[19px]"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+                        <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+                        <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+                        <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
+                        <path d="M7 12h10" />
+                      </svg>
+                      <span>Scan</span>
+                    </Link>
+                    <Link
+                      href="/dashboard"
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1FD073] px-5 py-2 text-base font-extrabold text-[#052E16] shadow-[0_3px_0_0_#118B4B] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0"
+                    >
+                      {/* Apple SF-Symbols style square.and.pencil compose icon */}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.3}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-[19px]"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
+                        <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5Z" />
+                      </svg>
+                      <span>Post</span>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Seal Badges + Horizontal Stat Strip */}
+                <div className="flex flex-wrap items-center justify-center gap-6 border-t border-[#1E2936] pt-4 sm:gap-8">
+                  <div className="flex items-center gap-3.5">
+                    {/* OVR Achievement Medallion */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("overview")}
+                      title={`OVR Rating: ${data.ovr}/100`}
+                      className="group/badge relative size-12 cursor-pointer transition-transform duration-200 hover:-translate-y-1 hover:scale-105"
+                    >
+                      <svg viewBox="0 0 64 64" className="size-12 drop-shadow-[0_4px_10px_rgba(250,204,21,0.28)]" aria-hidden="true">
+                        <defs>
+                          <radialGradient id="ovrMedalBg" cx="35%" cy="30%" r="75%">
+                            <stop offset="0%" stopColor="#FEF9C3" />
+                            <stop offset="55%" stopColor="#FACC15" />
+                            <stop offset="100%" stopColor="#D97706" />
+                          </radialGradient>
+                        </defs>
+                        <circle cx="32" cy="32" r="29" fill="url(#ovrMedalBg)" stroke="#92400E" strokeWidth="2.5" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="#FFFBEB" strokeOpacity="0.65" strokeWidth="1.2" />
+                        {/* Smiling Star Mascot */}
+                        <path
+                          d="M32 14 L37.2 24.6 L48.8 26.3 L40.4 34.5 L42.4 46.1 L32 40.6 L21.6 46.1 L23.6 34.5 L15.2 26.3 L26.8 24.6 Z"
+                          fill="#FFFBEB"
+                          stroke="#92400E"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="28.5" cy="30.5" r="1.6" fill="#451A03" />
+                        <circle cx="35.5" cy="30.5" r="1.6" fill="#451A03" />
+                        <path d="M29.5 34.5 Q32 37 34.5 34.5" fill="none" stroke="#451A03" strokeWidth="1.7" strokeLinecap="round" />
+                      </svg>
+                      <span className="absolute -bottom-1 -right-1.5 rounded-full bg-[#FDE68A] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-[#451A03] shadow ring-2 ring-black">
+                        {data.ovr}
+                      </span>
+                    </button>
+
+                    {/* MAX Streak Achievement Medallion */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("stack")}
+                      title={`Best Streak: ${data.bestStreak} days`}
+                      className="group/badge relative size-12 cursor-pointer transition-transform duration-200 hover:-translate-y-1 hover:scale-105"
+                    >
+                      <svg viewBox="0 0 64 64" className="size-12 drop-shadow-[0_4px_10px_rgba(45,212,191,0.28)]" aria-hidden="true">
+                        <defs>
+                          <radialGradient id="maxMedalBg" cx="35%" cy="30%" r="75%">
+                            <stop offset="0%" stopColor="#CCFBF1" />
+                            <stop offset="55%" stopColor="#2DD4BF" />
+                            <stop offset="100%" stopColor="#0F766E" />
+                          </radialGradient>
+                        </defs>
+                        <circle cx="32" cy="32" r="29" fill="url(#maxMedalBg)" stroke="#115E59" strokeWidth="2.5" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="#F0FDFA" strokeOpacity="0.65" strokeWidth="1.2" />
+                        {/* Smiling Flame/Streak Mascot */}
+                        <path
+                          d="M34 13 C35 20, 44 23, 44 33 C44 41, 38.5 47, 32 47 C25.5 47, 20 41, 20 33 C20 26, 25 22, 27 18 C28 21, 30 22, 31 20 C32 17, 32.5 14.5, 34 13 Z"
+                          fill="#F0FDFA"
+                          stroke="#115E59"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        />
+                        <circle cx="28.5" cy="34" r="1.6" fill="#134E4A" />
+                        <circle cx="35.5" cy="34" r="1.6" fill="#134E4A" />
+                        <path d="M29.5 38 Q32 40.5 34.5 38" fill="none" stroke="#134E4A" strokeWidth="1.7" strokeLinecap="round" />
+                      </svg>
+                      <span className="absolute -bottom-1 -right-1.5 rounded-full bg-[#99F6E4] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-[#134E4A] shadow ring-2 ring-black">
+                        {data.bestStreak}d
+                      </span>
+                    </button>
+
+                    {/* SHIP Deployments Achievement Medallion */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("scans")}
+                      title={`Deployments: ${data.totalDeployments}`}
+                      className="group/badge relative size-12 cursor-pointer transition-transform duration-200 hover:-translate-y-1 hover:scale-105"
+                    >
+                      <svg viewBox="0 0 64 64" className="size-12 drop-shadow-[0_4px_10px_rgba(251,146,60,0.28)]" aria-hidden="true">
+                        <defs>
+                          <radialGradient id="shipMedalBg" cx="35%" cy="30%" r="75%">
+                            <stop offset="0%" stopColor="#FED7AA" />
+                            <stop offset="55%" stopColor="#FB923C" />
+                            <stop offset="100%" stopColor="#DB2777" />
+                          </radialGradient>
+                        </defs>
+                        <circle cx="32" cy="32" r="29" fill="url(#shipMedalBg)" stroke="#9A3412" strokeWidth="2.5" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="#FFF7ED" strokeOpacity="0.65" strokeWidth="1.2" />
+                        {/* Cute Rocket Ship */}
+                        <path
+                          d="M32 13 C38 19, 40 27, 39 36 L35 40 L29 40 L25 36 C24 27, 26 19, 32 13 Z"
+                          fill="#FFF7ED"
+                          stroke="#9A3412"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        />
+                        <path d="M25 32 L19 37 L25 38 Z M39 32 L45 37 L39 38 Z" fill="#FDBA74" stroke="#9A3412" strokeWidth="1.6" strokeLinejoin="round" />
+                        <circle cx="32" cy="26" r="3.5" fill="#38BDF8" stroke="#9A3412" strokeWidth="1.6" />
+                        <path d="M29 41 L32 49 L35 41 Z" fill="#FACC15" />
+                      </svg>
+                      <span className="absolute -bottom-1 -right-1.5 rounded-full bg-[#FED7AA] px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-[#7C2D12] shadow ring-2 ring-black">
+                        x{data.totalDeployments}
+                      </span>
+                    </button>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7B8FA3]">
+                      Commits
+                    </p>
+                    <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-[#F4F7F5]">
+                      {data.totalCommits.toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7B8FA3]">
+                      Pull Requests
+                    </p>
+                    <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-[#F4F7F5]">
+                      {data.totalPRs.toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7B8FA3]">
+                      Repositories
+                    </p>
+                    <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-[#F4F7F5]">
+                      {data.totalRepos.toLocaleString()}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
 
-          {/* 2-Column Feature Row: Radar + Developer Snapshot */}
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <SkillRadar axes={data.skillRadar} scanCount={data.scanCount} />
+          {/* Floating Neptune Shield Card (kept commented for future use)
+          <div className="mb-6 flex justify-center md:pointer-events-auto md:absolute md:-top-6 md:right-5 md:z-20 md:mb-0">
+            <FifaProfileCard
+              name={displayName}
+              username={data.username}
+              avatarUrl={data.avatarUrl}
+              ovr={data.ovr}
+              bestStreak={data.bestStreak}
+              topLanguage={data.topLanguages[0]}
+              axes={data.skillRadar}
+            />
+          </div>
+          */}
 
-            <section className="flex flex-col justify-between rounded-2xl border border-[#1E2936] bg-[#121820] p-5 sm:p-6">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h2
-                    className="text-lg font-bold text-[#F4F7F5]"
-                    style={{ fontFamily: "var(--font-display), sans-serif" }}
-                  >
-                    Developer Snapshot
-                  </h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${tier.badgeClass}`}
-                  >
-                    {tier.label} Tier
-                  </span>
+          {/* Underline Tab Bar */}
+          <div className="flex items-center gap-6 border-b border-[#1E2936] px-2 sm:px-5">
+            <button
+              type="button"
+              onClick={() => setActiveTab("overview")}
+              className={`relative cursor-pointer pb-3 text-sm font-bold transition-colors ${
+                activeTab === "overview"
+                  ? "text-[#F4F7F5]"
+                  : "text-[#7B8FA3] hover:text-[#C7D3DF]"
+              }`}
+            >
+              Overview
+              {activeTab === "overview" && (
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#2DD4BF]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("scans")}
+              className={`relative cursor-pointer pb-3 text-sm font-bold transition-colors ${
+                activeTab === "scans"
+                  ? "text-[#F4F7F5]"
+                  : "text-[#7B8FA3] hover:text-[#C7D3DF]"
+              }`}
+            >
+              Scans
+              <sup className="ml-1 font-mono text-[10px] font-bold text-[#2DD4BF]">
+                {data.scanCount}
+              </sup>
+              {activeTab === "scans" && (
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#2DD4BF]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("stack")}
+              className={`relative cursor-pointer pb-3 text-sm font-bold transition-colors ${
+                activeTab === "stack"
+                  ? "text-[#F4F7F5]"
+                  : "text-[#7B8FA3] hover:text-[#C7D3DF]"
+              }`}
+            >
+              Stack &amp; Streak
+              <sup className="ml-1 font-mono text-[10px] font-bold text-[#1FD073]">
+                {data.languageCount}
+              </sup>
+              {activeTab === "stack" && (
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#2DD4BF]" />
+              )}
+            </button>
+          </div>
+
+          {/* Tab Content */}
+          {activeTab === "overview" && (
+            <div key="overview" className="profile-enter space-y-6">
+              {/* 2-Column Feature Row: Magnetic Radar + Snapshot/Streak */}
+              <div className="grid gap-5 xl:grid-cols-12">
+                <div className="xl:col-span-6">
+                  <SkillRadar axes={data.skillRadar} scanCount={data.scanCount} />
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12] p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                      Neptune Points
-                    </p>
-                    <p className="mt-1 text-lg font-extrabold tabular-nums text-[#1FD073]">
-                      {data.points} pts
-                    </p>
+                <div className="flex flex-col gap-5 xl:col-span-6">
+                  {/* GitHub Commit Streak */}
+                  <section className="rounded-2xl bg-black p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#9CB0C4]">
+                          GitHub Commit Streak
+                        </p>
+                        <p
+                          className={`mt-1 flex items-center gap-2 text-2xl font-bold ${
+                            data.streakCount > 0 ? "text-[#F4F7F5]" : "text-[#BAE6FD]"
+                          }`}
+                          style={{ fontFamily: "var(--font-display), sans-serif" }}
+                        >
+                          <StreakGlyph streakCount={data.streakCount} size={36} />
+                          <span>
+                            {data.streakCount} {data.streakCount === 1 ? "day" : "days"}
+                            {data.streakCount === 0 && (
+                              <span className="ml-1.5 text-xs font-semibold uppercase tracking-wider text-[#7DD3FC]">
+                                · Frozen
+                              </span>
+                            )}
+                          </span>
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-1 text-xs font-bold ${
+                          data.committedToday
+                            ? "border-[#1FD073]/40 bg-[#1FD073]/15 text-[#1FD073]"
+                            : "border-[#243242] bg-black text-[#9CB0C4]"
+                        }`}
+                      >
+                        {data.committedToday ? "Committed today" : "No commits today"}
+                      </span>
+                    </div>
+
+                    {heatmapWeeks.length > 0 ? (
+                      <div className="mt-4 space-y-2">
+                        <div
+                          className="py-2"
+                          onMouseLeave={() => setHoveredHeatmapDay(null)}
+                        >
+                          <div
+                            className="grid w-full gap-[3px] sm:gap-[4px]"
+                            style={{
+                              gridTemplateColumns: `repeat(${heatmapWeeks.length}, minmax(0, 1fr))`,
+                            }}
+                          >
+                            {heatmapWeeks.map((week, wIdx) => (
+                              <div key={wIdx} className="grid grid-rows-7 gap-[3px] sm:gap-[4px]">
+                                {week.map((day, dIdx) =>
+                                  day ? (
+                                    <span
+                                      key={day.date}
+                                      onMouseEnter={() => setHoveredHeatmapDay(day)}
+                                      title={`${day.date} · ${
+                                        day.level === 0
+                                          ? "No contributions"
+                                          : `Level ${day.level} activity`
+                                      }`}
+                                      className={`relative aspect-square w-full cursor-pointer rounded-[3px] transition-all duration-150 ease-out hover:z-20 hover:scale-[1.45] hover:rounded-[4px] ${
+                                        day.level > 0
+                                          ? "hover:shadow-[0_0_10px_rgba(74,222,128,0.5)]"
+                                          : "hover:bg-[#26303D]"
+                                      } ${HEATMAP_COLORS[Math.max(0, Math.min(4, day.level))]}`}
+                                    />
+                                  ) : (
+                                    <span
+                                      key={`empty-${wIdx}-${dIdx}`}
+                                      className="aspect-square w-full"
+                                    />
+                                  )
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-[#7B8FA3]">
+                          <span className="font-mono transition-colors duration-150">
+                            {hoveredHeatmapDay ? (
+                              <span className="text-[#E2E8F0]">
+                                {hoveredHeatmapDay.date} ·{" "}
+                                {hoveredHeatmapDay.level === 0
+                                  ? "No contributions"
+                                  : `Level ${hoveredHeatmapDay.level} activity`}
+                              </span>
+                            ) : (
+                              "Last 26 weeks"
+                            )}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <span>Less</span>
+                            {HEATMAP_COLORS.map((cls, idx) => (
+                              <span
+                                key={idx}
+                                className={`size-3 rounded-[3px] ${cls}`}
+                              />
+                            ))}
+                            <span>More</span>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-4 text-xs text-[#7B8FA3]">
+                        Sync GitHub to load your contribution heatmap.
+                      </p>
+                    )}
+
+                    <div className="mt-4 flex items-center justify-between border-t border-[#1E2936] pt-3 text-xs text-[#9CB0C4]">
+                      <span>
+                        Neptune Points: <strong className="text-[#F4F7F5]">{data.points} pts</strong>
+                      </span>
+                      <span>
+                        Best Streak: <strong className="text-[#F4F7F5]">{data.bestStreak}d</strong>
+                      </span>
+                    </div>
+                  </section>
+
+                  {/* Developer Snapshot */}
+                  <section className="flex flex-1 flex-col justify-between rounded-2xl bg-black p-5">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2
+                          className="text-base font-bold text-[#F4F7F5]"
+                          style={{ fontFamily: "var(--font-display), sans-serif" }}
+                        >
+                          Developer Snapshot
+                        </h2>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#9CB0C4]">
+                          <Sparkles size={12} className="text-[#2DD4BF]" />
+                          {data.scanCount} scans
+                        </span>
+                      </div>
+
+                      <div className="mt-3.5 grid grid-cols-3 gap-2.5">
+                        <div className="rounded-xl bg-white/[0.03] p-3">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#9CB0C4]">
+                            Avg Score
+                          </p>
+                          <p className="mt-1 text-base font-extrabold tabular-nums text-[#1FD073]">
+                            {data.scanCount > 0 ? `${data.averageScore}/100` : "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/[0.03] p-3">
+                          <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9CB0C4]">
+                            <Rocket size={10} className="text-[#FF5C7A]" />
+                            Shipped
+                          </p>
+                          <p className="mt-1 text-base font-extrabold tabular-nums text-[#F4F7F5]">
+                            {data.totalDeployments.toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/[0.03] p-3">
+                          <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#9CB0C4]">
+                            <Star size={10} className="text-[#FFB020]" />
+                            Stars
+                          </p>
+                          <p className="mt-1 flex items-center gap-1.5 text-base font-extrabold tabular-nums text-[#F4F7F5]">
+                            <span>{data.totalStars.toLocaleString()}</span>
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#7B8FA3]">
+                              <GitFork size={10} />
+                              {data.totalForks}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
+                            <Code2 size={12} className="text-[#2DD4BF]" />
+                            Top Languages
+                          </span>
+                          <span className="text-[11px] text-[#7B8FA3]">
+                            {data.languageCount} total
+                          </span>
+                        </div>
+                        {data.topLanguages.length > 0 ? (
+                          <div className="flex flex-wrap gap-3">
+                            {data.topLanguages.slice(0, 6).map((lang) => (
+                              <div
+                                key={lang}
+                                title={lang}
+                                aria-label={lang}
+                                className="group/lang relative flex size-[72px] cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] transition-all duration-200 hover:-translate-y-1 hover:bg-white/[0.1]"
+                              >
+                                <TechStackIcon name={lang} size={44} />
+                                <span className="pointer-events-none absolute -bottom-7 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B0F14] px-2 py-0.5 text-[10px] font-bold text-[#F4F7F5] opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover/lang:opacity-100">
+                                  {lang}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[#7B8FA3]">
+                            Sync GitHub to load your repository languages.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 border-t border-[#1E2936] pt-3">
+                      {data.recentScans[0] ? (
+                        <Link
+                          href={`/card/${data.recentScans[0].id}`}
+                          className="flex items-center justify-between rounded-xl border border-[#243242] bg-black px-3.5 py-2.5 text-xs font-bold text-[#F4F7F5] transition-colors hover:border-[#1FD073] hover:text-[#1FD073]"
+                        >
+                          <span>Latest share card ({data.recentScans[0].repoName})</span>
+                          <ArrowRight size={13} className="text-[#1FD073]" />
+                        </Link>
+                      ) : (
+                        <Link
+                          href="/scan"
+                          className="flex items-center justify-between rounded-xl border border-[#243242] bg-black px-3.5 py-2.5 text-xs font-bold text-[#F4F7F5] transition-colors hover:border-[#1FD073] hover:text-[#1FD073]"
+                        >
+                          <span>Scan a repository to unlock share cards</span>
+                          <ArrowRight size={13} className="text-[#1FD073]" />
+                        </Link>
+                      )}
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "scans" && (
+            <section key="scans" className="profile-enter space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-[#9CB0C4]">
+                  Showing {data.recentScans.length} of {data.scanCount} scanned repositories
+                </p>
+                {data.scanCount > 0 && (
+                  <Link
+                    href="/history"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1FD073] hover:underline"
+                  >
+                    Browse full history
+                    <ArrowRight size={13} />
+                  </Link>
+                )}
+              </div>
+
+              {data.recentScans.length === 0 ? (
+                <div className="rounded-2xl border border-[#1E2936] bg-black p-10 text-center">
+                  <p className="text-sm font-bold text-[#F4F7F5]">No scans recorded yet</p>
+                  <p className="mt-1 text-xs text-[#9CB0C4]">
+                    Run your first repository scan to populate your showcase grid.
+                  </p>
+                  <Link
+                    href="/scan"
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#1FD073] px-4 py-2 text-xs font-bold text-[#052E16]"
+                  >
+                    Scan a repo
+                    <ArrowRight size={13} />
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {data.recentScans.map((scan) => (
+                    <ScanShowcaseCard key={scan.id} scan={scan} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === "stack" && (
+            <div key="stack" className="profile-enter grid gap-5 md:grid-cols-2">
+              <section className="rounded-2xl bg-black p-5">
+                <div className="flex items-center justify-between">
+                  <h2
+                    className="flex items-center gap-2 text-base font-bold text-[#F4F7F5]"
+                    style={{ fontFamily: "var(--font-display), sans-serif" }}
+                  >
+                    <Code2 size={17} className="text-[#2DD4BF]" />
+                    GitHub Language Stack
+                  </h2>
+                  <span className="font-mono text-xs font-bold text-[#9CB0C4]">
+                    {data.languageCount} languages
+                  </span>
+                </div>
+                {data.topLanguages.length > 0 ? (
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    {data.topLanguages.map((lang) => (
+                      <div
+                        key={lang}
+                        title={lang}
+                        aria-label={lang}
+                        className="group/tech relative flex size-16 cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] transition-all duration-200 hover:-translate-y-1 hover:bg-white/[0.1]"
+                      >
+                        <TechStackIcon name={lang} size={38} />
+                        <span className="pointer-events-none absolute -bottom-7 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0B0F14] px-2 py-0.5 text-[10px] font-bold text-[#F4F7F5] opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover/tech:opacity-100">
+                          {lang}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12] p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                      Avg Scan Score
+                ) : (
+                  <p className="mt-4 text-xs text-[#7B8FA3]">
+                    Sync GitHub to load your repository languages.
+                  </p>
+                )}
+
+                <div className="mt-6 grid grid-cols-3 gap-3 border-t border-[#1E2936] pt-4">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#7B8FA3]">
+                      Stars
                     </p>
                     <p className="mt-1 text-lg font-extrabold tabular-nums text-[#F4F7F5]">
-                      {data.scanCount > 0 ? `${data.averageScore}/100` : "—"}
+                      {data.totalStars.toLocaleString()}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12] p-3">
-                    <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                      <Rocket size={11} className="text-[#FF5C7A]" />
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#7B8FA3]">
+                      Forks
+                    </p>
+                    <p className="mt-1 text-lg font-extrabold tabular-nums text-[#F4F7F5]">
+                      {data.totalForks.toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#7B8FA3]">
                       Deployments
                     </p>
                     <p className="mt-1 text-lg font-extrabold tabular-nums text-[#F4F7F5]">
                       {data.totalDeployments.toLocaleString()}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12] p-3">
-                    <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#9CB0C4]">
-                      <Star size={11} className="text-[#FFB020]" />
-                      Stars &amp; Forks
-                    </p>
-                    <p className="mt-1 flex items-center gap-2 text-lg font-extrabold tabular-nums text-[#F4F7F5]">
-                      <span>{data.totalStars.toLocaleString()}</span>
-                      <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#9CB0C4]">
-                        <GitFork size={11} />
-                        {data.totalForks.toLocaleString()}
-                      </span>
-                    </p>
-                  </div>
+                </div>
+              </section>
+
+              <section className="flex flex-col justify-between rounded-2xl bg-black p-5">
+                <div>
+                  <h2
+                    className="flex items-center gap-2 text-base font-bold text-[#F4F7F5]"
+                    style={{ fontFamily: "var(--font-display), sans-serif" }}
+                  >
+                    <FolderGit2 size={17} className="text-[#1FD073]" />
+                    Explore Neptune
+                  </h2>
+                  <p className="mt-1 text-xs text-[#9CB0C4]">
+                    Compare repository architectures or see how your streak and score rank.
+                  </p>
                 </div>
 
-                <div className="mt-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9CB0C4]">
-                      <Code2 size={13} className="text-[#2DD4BF]" />
-                      Top Languages
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#7B8FA3]">
-                      {data.languageCount} total
-                    </span>
-                  </div>
-                  {data.topLanguages.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {data.topLanguages.map((lang) => (
-                        <span
-                          key={lang}
-                          className="rounded-lg border border-[#1E2936] bg-[#0A0E12] px-2.5 py-1 text-xs font-semibold text-[#C7D3DF]"
-                        >
-                          {lang}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-[#7B8FA3]">
-                      Sync GitHub to load your repository languages.
-                    </p>
-                  )}
+                <div className="mt-4 space-y-2.5">
+                  <Link
+                    href="/compare"
+                    className="flex items-center justify-between rounded-xl bg-white/[0.04] px-4 py-3 text-xs font-bold text-[#F4F7F5] transition-colors hover:bg-white/[0.08]"
+                  >
+                    Compare repositories
+                    <ArrowRight size={13} className="text-[#1FD073]" />
+                  </Link>
+                  <Link
+                    href="/leaderboard"
+                    className="flex items-center justify-between rounded-xl bg-white/[0.04] px-4 py-3 text-xs font-bold text-[#F4F7F5] transition-colors hover:bg-white/[0.08]"
+                  >
+                    View leaderboard
+                    <ArrowRight size={13} className="text-[#1FD073]" />
+                  </Link>
                 </div>
-              </div>
-
-              <div className="mt-5 border-t border-[#1E2936] pt-4">
-                {data.recentScans[0] ? (
-                  <Link
-                    href={`/card/${data.recentScans[0].id}`}
-                    className="flex items-center justify-between rounded-xl border border-[#243242] bg-[#0A0E12] px-3.5 py-2.5 text-xs font-bold text-[#F4F7F5] transition-colors hover:border-[#1FD073] hover:text-[#1FD073]"
-                  >
-                    <span>Open latest share card ({data.recentScans[0].repoName})</span>
-                    <ArrowRight size={13} className="text-[#1FD073]" />
-                  </Link>
-                ) : (
-                  <Link
-                    href="/scan"
-                    className="flex items-center justify-between rounded-xl border border-[#243242] bg-[#0A0E12] px-3.5 py-2.5 text-xs font-bold text-[#F4F7F5] transition-colors hover:border-[#1FD073] hover:text-[#1FD073]"
-                  >
-                    <span>Scan a repository to unlock share cards</span>
-                    <ArrowRight size={13} className="text-[#1FD073]" />
-                  </Link>
-                )}
-              </div>
-            </section>
-          </div>
-
-          {/* Recent Scans */}
-          <section className="rounded-2xl border border-[#1E2936] bg-[#121820] p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2
-                className="flex items-center gap-2 text-lg font-bold text-[#F4F7F5]"
-                style={{ fontFamily: "var(--font-display), sans-serif" }}
-              >
-                <History size={18} className="text-[#1FD073]" />
-                Recent Scans
-              </h2>
-              {data.scanCount > 0 && (
-                <Link
-                  href="/history"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#1FD073] hover:underline"
-                >
-                  View all history
-                  <ArrowRight size={13} />
-                </Link>
-              )}
+              </section>
             </div>
-
-            {data.recentScans.length === 0 ? (
-              <div className="rounded-xl border border-[#1E2936] bg-[#0A0E12] p-8 text-center">
-                <p className="text-sm font-bold text-[#F4F7F5]">No recent scans yet</p>
-                <p className="mt-1 text-xs text-[#9CB0C4]">
-                  Scan a GitHub repository in your workspace to see your recent activity here.
-                </p>
-                <Link
-                  href="/scan"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#1FD073] px-4 py-2 text-xs font-bold text-[#052E16]"
-                >
-                  Scan a repo
-                  <ArrowRight size={13} />
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {data.recentScans.map((scan) => {
-                  const formattedDate = new Intl.DateTimeFormat("en-US", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(scan.createdAt));
-
-                  return (
-                    <Link
-                      key={scan.id}
-                      href={`/workspace/${scan.id}`}
-                      className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1E2936] bg-[#0A0E12] px-4 py-3.5 transition-colors hover:border-[#1FD073]/60"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[#F4F7F5] group-hover:text-[#1FD073]">
-                          {scan.repoOwner}/{scan.repoName}
-                        </p>
-                        <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#9CB0C4]">
-                          <Calendar size={12} />
-                          {formattedDate}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`rounded-lg border px-2.5 py-0.5 text-xs font-extrabold ${scoreColor(scan.score)}`}
-                        >
-                          {scan.score}/100
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1FD073]">
-                          Open
-                          <ArrowRight size={13} />
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          )}
         </main>
-
-        {/* Right Rail (Desktop) */}
-        <aside className="hidden w-[310px] shrink-0 space-y-4 self-start xl:sticky xl:top-6 xl:block">
-          <div className="rounded-2xl border border-[#1E2936] bg-[#121820] p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#9CB0C4]">
-                  GitHub Commit Streak
-                </p>
-                <p
-                  className="mt-1 flex items-center gap-1.5 text-2xl font-bold text-[#F4F7F5]"
-                  style={{ fontFamily: "var(--font-display), sans-serif" }}
-                >
-                  <Flame size={20} className="text-[#FFB020]" />
-                  {data.streakCount} {data.streakCount === 1 ? "day" : "days"}
-                </p>
-              </div>
-              <span
-                className={`rounded-full border px-2.5 py-1 text-xs font-bold ${
-                  data.committedToday
-                    ? "border-[#1FD073]/40 bg-[#1FD073]/15 text-[#1FD073]"
-                    : "border-[#243242] bg-[#0A0E12] text-[#9CB0C4]"
-                }`}
-              >
-                {data.committedToday ? "Committed today" : "No commits today"}
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-7 gap-1.5">
-              {WEEK_DAYS.map((label, idx) => {
-                const active = data.weekActivity[idx];
-                const isToday = idx === todayIndex;
-                return (
-                  <div key={`${label}-${idx}`} className="flex flex-col items-center gap-1">
-                    <span
-                      className={`text-[10px] font-bold ${
-                        isToday ? "text-[#1FD073]" : "text-[#7B8FA3]"
-                      }`}
-                    >
-                      {label}
-                    </span>
-                    <span
-                      className={`flex size-7 items-center justify-center rounded-lg border text-xs font-bold ${
-                        active
-                          ? "border-[#1FD073] bg-[#1FD073]/20 text-[#1FD073]"
-                          : isToday
-                            ? "border-[#1FD073]/60 bg-[#0A0E12] text-[#F4F7F5]"
-                            : "border-[#1E2936] bg-[#0A0E12] text-[#7B8FA3]"
-                      }`}
-                    >
-                      {active ? "✓" : "·"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 flex items-center justify-between border-t border-[#1E2936] pt-3 text-xs text-[#9CB0C4]">
-              <span>
-                Total: <strong className="text-[#F4F7F5]">{data.points} pts</strong>
-              </span>
-              <span>
-                Best: <strong className="text-[#F4F7F5]">{data.bestStreak}d</strong>
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#1E2936] bg-[#121820] p-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#9CB0C4]">
-              Explore More
-            </p>
-            <div className="mt-3 space-y-2">
-              <Link
-                href="/compare"
-                className="flex items-center justify-between rounded-xl border border-[#1E2936] bg-[#0A0E12] px-3.5 py-2.5 text-xs font-bold text-[#F4F7F5] transition-colors hover:border-[#1FD073]"
-              >
-                Compare repositories
-                <ArrowRight size={13} className="text-[#1FD073]" />
-              </Link>
-              <Link
-                href="/leaderboard"
-                className="flex items-center justify-between rounded-xl border border-[#1E2936] bg-[#0A0E12] px-3.5 py-2.5 text-xs font-bold text-[#F4F7F5] transition-colors hover:border-[#1FD073]"
-              >
-                View leaderboard
-                <ArrowRight size={13} className="text-[#1FD073]" />
-              </Link>
-            </div>
-          </div>
-        </aside>
       </div>
 
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[#1E2936] bg-[#0A0E12]/95 py-2 backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[#1E2936] bg-black/95 py-2 backdrop-blur-md lg:hidden"
       >
         <Link
           href="/dashboard"
@@ -1166,7 +1436,228 @@ export function ProfileShell({ data }: { data: ProfileShellData }) {
           Profile
         </Link>
       </nav>
+
+      {/* Unified Edit Profile Modal */}
+      {editModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-profile-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingProfile) {
+              setEditModalOpen(false);
+            }
+          }}
+        >
+          <div className="profile-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#0B0F14] p-6 shadow-2xl ring-1 ring-white/10">
+            <div className="flex items-center justify-between gap-3">
+              <h2
+                id="edit-profile-title"
+                className="text-lg font-bold text-[#F4F7F5]"
+                style={{ fontFamily: "var(--font-display), sans-serif" }}
+              >
+                Edit Profile
+              </h2>
+              <button
+                type="button"
+                disabled={savingProfile}
+                onClick={() => setEditModalOpen(false)}
+                aria-label="Close edit profile modal"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#9CB0C4] transition-colors hover:bg-white/[0.12] hover:text-[#F4F7F5]"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfile} className="mt-5 space-y-5">
+              {/* Cover Image */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9CB0C4]">
+                    <ImageIcon size={13} className="text-[#2DD4BF]" />
+                    Cover Image
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingProfile}
+                      onClick={() => coverFileInputRef.current?.click()}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-[#2DD4BF] transition-colors hover:bg-white/[0.12]"
+                    >
+                      <Upload size={11} />
+                      Upload
+                    </button>
+                    {draftCoverUrl && (
+                      <button
+                        type="button"
+                        disabled={savingProfile}
+                        onClick={() => setDraftCoverUrl("")}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-[#FF5C7A] transition-colors hover:bg-white/[0.12]"
+                      >
+                        <Trash2 size={11} />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="relative h-24 w-full overflow-hidden rounded-xl bg-black">
+                  {draftCoverUrl ? (
+                    <img
+                      src={draftCoverUrl}
+                      alt="Cover preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="h-full w-full opacity-50"
+                      style={{
+                        background:
+                          "radial-gradient(circle at 25% 30%, #2DD4BF44, transparent 60%), radial-gradient(circle at 75% 40%, #1FD07333, transparent 60%)",
+                      }}
+                    />
+                  )}
+                </div>
+                <input
+                  ref={coverFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={(e) => handleImageFileSelect(e, setDraftCoverUrl)}
+                  className="hidden"
+                  aria-label="Upload cover image"
+                />
+                <input
+                  type="url"
+                  value={draftCoverUrl.startsWith("data:") ? "" : draftCoverUrl}
+                  onChange={(e) => setDraftCoverUrl(e.target.value)}
+                  placeholder="Or paste cover image URL (https://...)"
+                  aria-label="Cover image URL"
+                  className="mt-2 w-full rounded-xl bg-black px-3 py-2 text-xs text-[#F4F7F5] placeholder-[#7B8FA3] ring-1 ring-white/10 focus:outline-none focus:ring-[#2DD4BF]"
+                />
+              </div>
+
+              {/* Profile Picture */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#9CB0C4]">
+                    Profile Picture
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingProfile}
+                      onClick={() => avatarFileInputRef.current?.click()}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-[#2DD4BF] transition-colors hover:bg-white/[0.12]"
+                    >
+                      <Upload size={11} />
+                      Upload
+                    </button>
+                    {draftAvatarUrl && (
+                      <button
+                        type="button"
+                        disabled={savingProfile}
+                        onClick={() => setDraftAvatarUrl("")}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-[#FF5C7A] transition-colors hover:bg-white/[0.12]"
+                      >
+                        <Trash2 size={11} />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Avatar
+                    username={data.username}
+                    avatarUrl={draftAvatarUrl || undefined}
+                    size={56}
+                    rounded="full"
+                  />
+                  <input
+                    ref={avatarFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={(e) => handleImageFileSelect(e, setDraftAvatarUrl)}
+                    className="hidden"
+                    aria-label="Upload profile picture"
+                  />
+                  <input
+                    type="url"
+                    value={draftAvatarUrl.startsWith("data:") ? "" : draftAvatarUrl}
+                    onChange={(e) => setDraftAvatarUrl(e.target.value)}
+                    placeholder="Or paste avatar image URL (https://...)"
+                    aria-label="Profile picture URL"
+                    className="min-w-0 flex-1 rounded-xl bg-black px-3 py-2 text-xs text-[#F4F7F5] placeholder-[#7B8FA3] ring-1 ring-white/10 focus:outline-none focus:ring-[#2DD4BF]"
+                  />
+                </div>
+              </div>
+
+              {/* Display Name */}
+              <div>
+                <label
+                  htmlFor="edit-display-name"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#9CB0C4]"
+                >
+                  Display Name
+                </label>
+                <input
+                  id="edit-display-name"
+                  type="text"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  maxLength={80}
+                  className="w-full rounded-xl bg-black px-3.5 py-2.5 text-sm font-semibold text-[#F4F7F5] ring-1 ring-white/10 focus:outline-none focus:ring-[#1FD073]"
+                />
+              </div>
+
+              {/* Developer Bio */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label
+                    htmlFor="edit-bio"
+                    className="block text-xs font-bold uppercase tracking-wider text-[#9CB0C4]"
+                  >
+                    Bio
+                  </label>
+                  <span className="text-[11px] text-[#7B8FA3]">{draftBio.length}/280</span>
+                </div>
+                <textarea
+                  id="edit-bio"
+                  value={draftBio}
+                  onChange={(e) => setDraftBio(e.target.value)}
+                  maxLength={280}
+                  rows={3}
+                  placeholder="Write a short developer bio..."
+                  className="w-full rounded-xl bg-black px-3.5 py-2.5 text-sm text-[#F4F7F5] placeholder-[#7B8FA3] ring-1 ring-white/10 focus:outline-none focus:ring-[#1FD073]"
+                />
+              </div>
+
+              {profileError && (
+                <p role="alert" className="text-xs font-semibold text-[#FF5C7A]">
+                  {profileError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={savingProfile}
+                  onClick={() => setEditModalOpen(false)}
+                  className="cursor-pointer rounded-full bg-white/[0.06] px-4 py-2 text-xs font-bold text-[#C7D3DF] transition-colors hover:bg-white/[0.12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="cursor-pointer rounded-full bg-[#1FD073] px-5 py-2 text-xs font-bold text-[#052E16] shadow-[0_3px_0_0_#118B4B] transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+                >
+                  {savingProfile ? "Saving…" : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
