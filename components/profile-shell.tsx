@@ -1,36 +1,35 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   ArrowRight,
-  BadgeCheck,
   Bell,
   Calendar,
   Check,
   Code2,
   Compass,
   ExternalLink,
-  Flame,
   FolderGit2,
-  GitCommitHorizontal,
   GitCompareArrows,
   GitFork,
-  GitPullRequest,
-  History,
   Home,
+  Image as ImageIcon,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
   Plus,
-  RefreshCw,
   Rocket,
+  Share2,
+  Snowflake,
   Sparkles,
   Star,
+  Trash2,
   Trophy,
+  Upload,
   User as UserIcon,
   X,
 } from "lucide-react";
@@ -38,12 +37,14 @@ import type { SavedScanSummary } from "@/lib/scan-persistence";
 import { LogoMark } from "@/components/logo-mark";
 // import { FifaProfileCard } from "@/components/fifa-profile-card";
 import { SkillRadar } from "@/components/skill-radar";
+import { TechStackIcon } from "@/components/tech-stack-icon";
 import type { SkillRadarAxis } from "@/lib/skill-radar";
 
 export interface ProfileShellData {
   name: string;
   username: string;
   avatarUrl?: string;
+  coverUrl?: string;
   profileUrl: string;
   bio?: string;
   memberSince?: string;
@@ -64,52 +65,97 @@ export interface ProfileShellData {
   points: number;
   committedToday: boolean;
   weekActivity: boolean[];
+  heatmap: Array<{ date: string; level: number }>;
   recentScans: SavedScanSummary[];
   skillRadar: SkillRadarAxis[];
   loadError: boolean;
 }
 
+const HEATMAP_COLORS = [
+  "bg-[#161B22]",
+  "bg-[#0F5132]",
+  "bg-[#198754]",
+  "bg-[#22C55E]",
+  "bg-[#4ADE80]",
+] as const;
+
+type ProfileTab = "overview" | "scans" | "stack";
+
+function StreakGlyph({
+  streakCount,
+  size = 18,
+}: {
+  streakCount: number;
+  size?: number;
+}) {
+  if (streakCount > 0) {
+    return (
+      <img
+        src="/assets/fire.gif"
+        alt="Active streak"
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+        className="relative inline-block shrink-0 object-contain"
+      />
+    );
+  }
+  return (
+    <span className="relative inline-flex items-center justify-center">
+      <span
+        aria-hidden="true"
+        className="streak-frost-aura pointer-events-none absolute -inset-1 rounded-full bg-[#38BDF8]/25 blur-sm"
+      />
+      <Snowflake size={size} className="streak-frost relative text-[#7DD3FC]" />
+    </span>
+  );
+}
+
 function ovrTier(ovr: number): { label: string; badgeClass: string; textClass: string } {
   if (ovr >= 85) {
     return {
-      label: "Elite",
-      badgeClass: "border-[#1FD073]/40 bg-[#1FD073]/15 text-[#1FD073]",
-      textClass: "text-[#1FD073]",
+      label: "ELITE",
+      badgeClass:
+        "bg-[#FFC83D] text-[#1E1608] -rotate-3 shadow-[0_3px_0_0_#B47B09]",
+      textClass: "text-[#FACC15]",
     };
   }
   if (ovr >= 70) {
     return {
-      label: "Pro",
+      label: "PRO",
       badgeClass: "border-[#2DD4BF]/40 bg-[#2DD4BF]/15 text-[#2DD4BF]",
       textClass: "text-[#2DD4BF]",
     };
   }
   if (ovr >= 50) {
     return {
-      label: "Rising",
+      label: "RISING",
       badgeClass: "border-[#D9E021]/40 bg-[#D9E021]/15 text-[#D9E021]",
       textClass: "text-[#D9E021]",
     };
   }
   return {
-    label: "Builder",
-    badgeClass: "border-[#9CB0C4]/30 bg-[#1B2430] text-[#9CB0C4]",
+    label: "BUILDER",
+    badgeClass: "border-[#9CB0C4]/30 bg-black text-[#9CB0C4]",
     textClass: "text-[#F4F7F5]",
   };
 }
-
-const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
 function Avatar({
   username,
   avatarUrl,
   size = 36,
+  rounded = "full",
+  className = "",
 }: {
   username: string;
   avatarUrl?: string;
   size?: number;
+  rounded?: "full" | "squircle";
+  className?: string;
 }) {
   const initial = (username || "D").charAt(0).toUpperCase();
+  const radiusClass = rounded === "squircle" ? "rounded-3xl" : "rounded-full";
   if (avatarUrl) {
     return (
       <img
@@ -119,14 +165,14 @@ function Avatar({
         height={size}
         referrerPolicy="no-referrer"
         style={{ width: size, height: size }}
-        className="shrink-0 rounded-full border border-[#243242] object-cover"
+        className={`shrink-0 ${radiusClass} object-cover ${className}`}
       />
     );
   }
   return (
     <span
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-[#1FD073] text-sm font-bold text-[#052E16]"
+      className={`flex shrink-0 items-center justify-center ${radiusClass} bg-[#1FD073] text-xl font-bold text-[#052E16] ${className}`}
     >
       {initial}
     </span>
@@ -139,105 +185,267 @@ function scoreColor(score: number): string {
   return "text-[#FF5C7A] border-[#FF5C7A]/40 bg-[#FF5C7A]/15";
 }
 
+function ScanShowcaseCard({ scan }: { scan: SavedScanSummary }) {
+  const formattedDate = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+  }).format(new Date(scan.createdAt));
+
+  return (
+    <Link
+      href={`/workspace/${scan.id}`}
+      className="group flex flex-col justify-between overflow-hidden rounded-2xl bg-white/[0.03] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/[0.06]"
+    >
+      {/* Visual Preview Header */}
+      <div className="relative flex h-32 flex-col justify-between overflow-hidden bg-transparent p-4">
+        <div
+          className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full opacity-25 blur-2xl transition-opacity duration-300 group-hover:opacity-45"
+          style={{
+            background:
+              scan.score >= 80
+                ? "radial-gradient(circle, #1FD073, transparent 70%)"
+                : scan.score >= 50
+                  ? "radial-gradient(circle, #FFB020, transparent 70%)"
+                  : "radial-gradient(circle, #FF5C7A, transparent 70%)",
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-[11px] font-semibold text-[#9CB0C4]">
+            {scan.repoOwner}
+          </span>
+          <span
+            className={`rounded-lg border px-2 py-0.5 font-mono text-xs font-extrabold tabular-nums ${scoreColor(scan.score)}`}
+          >
+            {scan.score}/100
+          </span>
+        </div>
+        <p className="relative z-10 line-clamp-2 text-xs leading-relaxed text-[#9CB0C4]">
+          {scan.summary || "Repository health & architecture analysis."}
+        </p>
+      </div>
+
+      {/* Card Footer */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-[#F4F7F5] transition-colors group-hover:text-[#2DD4BF]">
+            {scan.repoName}
+          </p>
+          <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#7B8FA3]">
+            <Calendar size={11} />
+            {formattedDate}
+          </p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#1FD073]">
+          Open
+          <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 export function ProfileShell({ data }: { data: ProfileShellData }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [syncing, setSyncing] = useState(false);
+  const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
+  const [hoveredHeatmapDay, setHoveredHeatmapDay] = useState<{
+    date: string;
+    level: number;
+  } | null>(null);
+  const [copiedProfileLink, setCopiedProfileLink] = useState(false);
   const [displayName, setDisplayName] = useState(data.name);
 
-  async function handleSyncGitHub() {
-    setSyncing(true);
-    try {
-      await fetch("/api/v1/profile/sync", { method: "POST" });
-      router.refresh();
-    } finally {
-      setSyncing(false);
-    }
+  function handleCopyProfileLink() {
+    const url = `${window.location.origin}/u/${encodeURIComponent(data.username)}`;
+    void navigator.clipboard?.writeText(url);
+    setCopiedProfileLink(true);
+    setTimeout(() => setCopiedProfileLink(false), 2000);
   }
-  const [editingName, setEditingName] = useState(false);
-  const [draftName, setDraftName] = useState(data.name);
-  const [savingName, setSavingName] = useState(false);
-  const [nameError, setNameError] = useState<string | null>(null);
+
   const [bio, setBio] = useState(data.bio ?? "");
-  const [editingBio, setEditingBio] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState(data.avatarUrl ?? "");
+  const [coverUrl, setCoverUrl] = useState(data.coverUrl ?? "");
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [draftName, setDraftName] = useState(data.name);
   const [draftBio, setDraftBio] = useState(data.bio ?? "");
-  const [savingBio, setSavingBio] = useState(false);
-  const [bioError, setBioError] = useState<string | null>(null);
+  const [draftAvatarUrl, setDraftAvatarUrl] = useState(data.avatarUrl ?? "");
+  const [draftCoverUrl, setDraftCoverUrl] = useState(data.coverUrl ?? "");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+  const coverFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  async function handleSaveBio(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = draftBio.trim();
-    setSavingBio(true);
-    setBioError(null);
-    try {
-      const response = await fetch("/api/v1/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bio: trimmed }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as {
-        bio?: string;
-        error?: string;
-      };
-      if (!response.ok) {
-        setBioError(payload.error ?? "Failed to update bio.");
-        return;
-      }
-      setBio(payload.bio ?? trimmed);
-      setEditingBio(false);
-    } catch {
-      setBioError("Failed to update bio.");
-    } finally {
-      setSavingBio(false);
-    }
+  function openEditModal() {
+    setDraftName(displayName);
+    setDraftBio(bio);
+    setDraftAvatarUrl(avatarUrl);
+    setDraftCoverUrl(coverUrl);
+    setProfileError(null);
+    setEditModalOpen(true);
   }
 
-  async function handleSaveName(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = draftName.trim();
-    if (!trimmed) {
-      setNameError("Name cannot be empty.");
+  function handleImageFileSelect(
+    event: ChangeEvent<HTMLInputElement>,
+    onLoaded: (dataUrl: string) => void
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
+      setProfileError("Please choose a PNG, JPG, WebP, or GIF image.");
       return;
     }
-    setSavingName(true);
-    setNameError(null);
+    if (file.size > 1_800_000) {
+      setProfileError("Image must be under 1.8 MB.");
+      return;
+    }
+    setProfileError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onLoaded(reader.result);
+      }
+    };
+    reader.onerror = () => setProfileError("Could not read selected image.");
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedName = draftName.trim();
+    if (!trimmedName) {
+      setProfileError("Display name cannot be empty.");
+      return;
+    }
+    setSavingProfile(true);
+    setProfileError(null);
     try {
       const response = await fetch("/api/v1/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify({
+          name: trimmedName,
+          bio: draftBio.trim(),
+          avatarUrl: draftAvatarUrl.trim(),
+          coverUrl: draftCoverUrl.trim(),
+        }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         name?: string;
+        bio?: string;
+        avatarUrl?: string;
+        coverUrl?: string;
         error?: string;
       };
       if (!response.ok) {
-        setNameError(payload.error ?? "Failed to update name.");
+        setProfileError(payload.error ?? "Failed to update profile.");
         return;
       }
-      setDisplayName(payload.name ?? trimmed);
-      setEditingName(false);
+      setDisplayName(payload.name ?? trimmedName);
+      setBio(payload.bio ?? draftBio.trim());
+      setAvatarUrl(payload.avatarUrl ?? draftAvatarUrl.trim());
+      setCoverUrl(payload.coverUrl ?? draftCoverUrl.trim());
+      setEditModalOpen(false);
+      router.refresh();
     } catch {
-      setNameError("Failed to update name.");
+      setProfileError("Failed to update profile.");
     } finally {
-      setSavingName(false);
+      setSavingProfile(false);
     }
   }
 
-  const todayIndex = useMemo(() => {
-    const day = new Date().getUTCDay();
-    return day === 0 ? 6 : day - 1;
-  }, []);
+  const heatmapWeeks = useMemo(() => {
+    const source = data.heatmap;
+    if (!source || source.length === 0) return [];
+    const firstDate = new Date(`${source[0].date}T00:00:00Z`);
+    const startPad = Number.isNaN(firstDate.getTime()) ? 0 : firstDate.getUTCDay();
+    const padded: Array<{ date: string; level: number } | null> = [
+      ...Array.from({ length: startPad }, () => null),
+      ...source,
+    ];
+    const weeks: Array<Array<{ date: string; level: number } | null>> = [];
+    for (let i = 0; i < padded.length; i += 7) {
+      const slice = padded.slice(i, i + 7);
+      while (slice.length < 7) slice.push(null);
+      weeks.push(slice);
+    }
+    return weeks;
+  }, [data.heatmap]);
 
   const tier = ovrTier(data.ovr);
 
   return (
     <div
-      className="min-h-screen bg-[#0A0E12] text-[#F4F7F5]"
+      className="min-h-screen bg-black text-[#F4F7F5]"
       style={{ fontFamily: "var(--font-body), sans-serif" }}
     >
+      <style>{`
+        @keyframes profileEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .profile-enter {
+          animation: profileEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes streakFlame {
+          0%, 100% {
+            transform: scale(1) rotate(-2deg);
+            filter: drop-shadow(0 0 6px rgba(255, 136, 0, 0.75));
+          }
+          50% {
+            transform: scale(1.13) rotate(3deg);
+            filter: drop-shadow(0 0 12px rgba(255, 176, 32, 0.95));
+          }
+        }
+        @keyframes streakAura {
+          0%, 100% {
+            opacity: 0.55;
+            transform: scale(0.92);
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.22);
+          }
+        }
+        @keyframes streakFrost {
+          0%, 100% {
+            transform: scale(1) rotate(0deg);
+            filter: drop-shadow(0 0 5px rgba(125, 211, 252, 0.6));
+          }
+          50% {
+            transform: scale(1.06) rotate(8deg);
+            filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.85));
+          }
+        }
+        .streak-flame {
+          animation: streakFlame 1.5s ease-in-out infinite;
+        }
+        .streak-flame-aura {
+          animation: streakAura 1.5s ease-in-out infinite;
+        }
+        .streak-frost {
+          animation: streakFrost 3.2s ease-in-out infinite;
+        }
+        .streak-frost-aura {
+          animation: streakAura 3.2s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .profile-enter,
+          .streak-flame,
+          .streak-flame-aura,
+          .streak-frost,
+          .streak-frost-aura {
+            animation: none !important;
+          }
+        }
+      `}</style>
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#1E2936] bg-[#0A0E12]/90 px-4 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#1E2936] bg-black/90 px-4 backdrop-blur-md lg:hidden">
         <Link href="/dashboard" className="flex items-center gap-2.5">
           <LogoMark size={28} />
           <span
