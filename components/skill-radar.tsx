@@ -11,7 +11,13 @@ const VIEW_H = 310;
 const CENTER_X = 190;
 const CENTER_Y = 158;
 const RADIUS = 104;
-const RINGS = [20, 40, 60, 80, 100] as const;
+const RINGS = [25, 50, 75, 100] as const;
+
+function formatRadarLabel(rawLabel: string): string {
+  const parts = rawLabel.split(" · ");
+  const name = parts[1] ?? parts[0] ?? rawLabel;
+  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+}
 
 function polarPoint(index: number, total: number, ratio: number): { x: number; y: number } {
   const angle = (Math.PI * 2 * index) / total - Math.PI / 2;
@@ -129,8 +135,25 @@ export function SkillRadar({
   const ariaSummary = axes.map((a) => `${a.label} ${a.score}`).join(", ");
 
   return (
-    <section className="rounded-2xl border border-[#1E2936] bg-[#121820] p-5 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <section className="rounded-2xl bg-black p-5 sm:p-6">
+      <style>{`
+        @keyframes radarBloom {
+          0% {
+            opacity: 0;
+            transform: scale(0.68);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .radar-bloom {
+            animation: none !important;
+          }
+        }
+      `}</style>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <Radar size={18} className="text-[#2DD4BF]" />
           <h2
@@ -139,17 +162,27 @@ export function SkillRadar({
           >
             GitHub Profile Rating
           </h2>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#233040] bg-[#0B1016] px-2.5 py-1 font-mono text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.05] px-2.5 py-1 font-mono text-xs font-bold">
             <span className="text-[#9CB0C4]">OVR</span>
             <span className={`tabular-nums ${ovrAccent.text}`}>{ovr}</span>
           </span>
         </div>
         {activeAxis && (
-          <span className="text-xs text-[#9CB0C4] transition-opacity duration-150">
-            {activeAxis.detail}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-xs transition-all duration-150">
+            <span className="font-semibold text-[#78D668]">
+              {formatRadarLabel(activeAxis.label)}
+            </span>
+            <span className="font-mono font-bold tabular-nums text-[#F4F7F5]">
+              {Math.round(activeAxis.score)}
+            </span>
           </span>
         )}
       </div>
+      {activeAxis && (
+        <p className="mb-3 text-xs text-[#9CB0C4] transition-opacity duration-150">
+          {activeAxis.detail}
+        </p>
+      )}
 
       <div className="space-y-6">
         {/* Centered Magnetic Hexagon Radar */}
@@ -174,8 +207,9 @@ export function SkillRadar({
           >
             <defs>
               <radialGradient id="radarPolygonGlow" cx="50%" cy="50%" r="55%">
-                <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0.34" />
-                <stop offset="100%" stopColor="#1FD073" stopOpacity="0.14" />
+                <stop offset="0%" stopColor="#74C967" stopOpacity="0.06" />
+                <stop offset="65%" stopColor="#74C967" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#78D668" stopOpacity="0.46" />
               </radialGradient>
               {cursorSvg && (
                 <radialGradient
@@ -184,13 +218,13 @@ export function SkillRadar({
                   cy={cursorSvg.y / VIEW_H}
                   r="0.28"
                 >
-                  <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0.24" />
-                  <stop offset="100%" stopColor="#2DD4BF" stopOpacity="0" />
+                  <stop offset="0%" stopColor="#78D668" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="#78D668" stopOpacity="0" />
                 </radialGradient>
               )}
             </defs>
 
-            {/* Concentric hexagon rings */}
+            {/* Concentric polygon rings */}
             {RINGS.map((ring) => {
               const ringPoints = axes
                 .map((_, idx) => {
@@ -203,8 +237,9 @@ export function SkillRadar({
                   key={ring}
                   points={ringPoints}
                   fill="none"
-                  stroke="#2B3440"
-                  strokeWidth={1}
+                  stroke="rgba(255, 255, 255, 0.12)"
+                  strokeWidth={1.4}
+                  strokeLinejoin="round"
                 />
               );
             })}
@@ -212,7 +247,7 @@ export function SkillRadar({
             {/* Spokes + Labels */}
             {axes.map((axis, idx) => {
               const outer = polarPoint(idx, total, 1);
-              const labelPos = polarPoint(idx, total, 1.24);
+              const labelPos = polarPoint(idx, total, 1.22);
               const isActive = axis.key === activeAxis?.key;
               return (
                 <g key={axis.key}>
@@ -221,21 +256,22 @@ export function SkillRadar({
                     y1={CENTER_Y}
                     x2={outer.x}
                     y2={outer.y}
-                    stroke={isActive ? "#2DD4BF" : "#2B3440"}
-                    strokeOpacity={isActive ? 0.65 : 1}
-                    strokeWidth={isActive ? 1.4 : 1}
+                    stroke={isActive ? "rgba(120, 214, 104, 0.45)" : "rgba(255, 255, 255, 0.09)"}
+                    strokeWidth={1}
                     className="transition-colors duration-150"
                   />
                   <text
                     x={labelPos.x}
                     y={labelPos.y + 4}
                     textAnchor={labelAnchor(labelPos.x)}
-                    className="cursor-pointer select-none font-mono text-[11px] font-bold transition-colors duration-150"
-                    fill={isActive ? "#2DD4BF" : "#9CB0C4"}
+                    tabIndex={0}
+                    className="cursor-pointer select-none text-[12.5px] font-medium transition-colors duration-150 focus:outline-none"
+                    fill={isActive ? "#F4F7F5" : "#9CA3AF"}
                     onMouseEnter={() => setActiveKey(axis.key)}
+                    onFocus={() => setActiveKey(axis.key)}
                     onClick={() => setActiveKey(axis.key)}
                   >
-                    {axis.label.split(" · ")[0]}
+                    {formatRadarLabel(axis.label)}
                   </text>
                 </g>
               );
@@ -252,21 +288,43 @@ export function SkillRadar({
               />
             )}
 
-            {/* Radar Polygon */}
+            {/* Cartoon Dark Ink Outline Underlay */}
             <polygon
               points={polygonPoints}
-              fill="url(#radarPolygonGlow)"
-              stroke="#38E2C7"
-              strokeWidth={2.5}
+              fill="none"
+              stroke="#05080D"
+              strokeWidth={7.5}
               strokeLinejoin="round"
+              strokeLinecap="round"
+              className="radar-bloom pointer-events-none"
               style={{
+                transformOrigin: `${CENTER_X}px ${CENTER_Y}px`,
+                animation: "radarBloom 520ms cubic-bezier(0.22, 1, 0.36, 1) both",
                 transition: cursorSvg
                   ? "all 90ms ease-out"
                   : "all 380ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             />
 
-            {/* Vertex Dots + Active Magnetic Ring */}
+            {/* Cartoon Radar Polygon */}
+            <polygon
+              points={polygonPoints}
+              fill="url(#radarPolygonGlow)"
+              stroke="#78D668"
+              strokeWidth={3.5}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              className="radar-bloom"
+              style={{
+                transformOrigin: `${CENTER_X}px ${CENTER_Y}px`,
+                animation: "radarBloom 520ms cubic-bezier(0.22, 1, 0.36, 1) both",
+                transition: cursorSvg
+                  ? "all 90ms ease-out"
+                  : "all 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            />
+
+            {/* Cartoon Vertex Dots + Specular Highlight + Active Ring */}
             {axes.map((axis, idx) => {
               const pt = vertices[idx];
               const isActive = axis.key === activeAxis?.key;
@@ -276,21 +334,21 @@ export function SkillRadar({
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={11}
+                      r={12}
                       fill="none"
-                      stroke="#2DD4BF"
-                      strokeWidth={1.5}
-                      strokeOpacity={0.55}
+                      stroke="#78D668"
+                      strokeWidth={2}
+                      strokeOpacity={0.6}
                       className="pointer-events-none"
                     />
                   )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isActive ? 6 : 4.5}
-                    fill={axis.score >= 70 ? "#A3E635" : "#D9E021"}
-                    stroke="#121820"
-                    strokeWidth={1.5}
+                    r={isActive ? 7.5 : 6}
+                    fill="#78D668"
+                    stroke="#05080D"
+                    strokeWidth={2.5}
                     className="cursor-pointer"
                     style={{
                       transition: cursorSvg
@@ -300,45 +358,23 @@ export function SkillRadar({
                     onMouseEnter={() => setActiveKey(axis.key)}
                     onClick={() => setActiveKey(axis.key)}
                   />
+                  <circle
+                    cx={pt.x - 1.8}
+                    cy={pt.y - 1.8}
+                    r={1.6}
+                    fill="#FFFFFF"
+                    fillOpacity={0.85}
+                    className="pointer-events-none"
+                    style={{
+                      transition: cursorSvg
+                        ? "cx 90ms ease-out, cy 90ms ease-out"
+                        : "all 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    }}
+                  />
                 </g>
               );
             })}
           </svg>
-        </div>
-
-        {/* 2-Column Stat Bar Grid Below Radar */}
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {axes.map((axis) => {
-            const tone = barAccent(axis.score);
-            const isActive = axis.key === activeAxis?.key;
-            return (
-              <button
-                key={axis.key}
-                type="button"
-                onMouseEnter={() => setActiveKey(axis.key)}
-                onFocus={() => setActiveKey(axis.key)}
-                onClick={() => setActiveKey(axis.key)}
-                className={`rounded-lg px-2 py-1 text-left transition-colors focus:outline-none ${
-                  isActive ? "bg-[#1A2430]/70" : "hover:bg-[#1A2430]/40"
-                }`}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold tracking-wide text-[#E2E8F0]">
-                    {axis.label}
-                  </span>
-                  <span className={`font-mono text-sm font-bold tabular-nums ${tone.text}`}>
-                    {Math.round(axis.score)}
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#242D38]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${tone.bar}`}
-                    style={{ width: `${axis.score}%` }}
-                  />
-                </div>
-              </button>
-            );
-          })}
         </div>
       </div>
     </section>
