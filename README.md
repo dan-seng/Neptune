@@ -1,32 +1,26 @@
 # Neptune
 
-Deployment status, Docker instructions, release blockers, and verification commands:
-[Deployment Readiness](docs/deployment.md).
+**Repository Intelligence** — paste any public GitHub URL and get a structural, technological, and AI-powered analysis in seconds.
 
-The [feature roadmap](docs/feature-implementation-plan.md) is implemented one
-phase at a time. [Phase 0 verification](docs/phase-0-verification.md) records the
-patched dependencies, tests, Docker smoke results and remaining limitations.
-Run `npm run evaluate` for the offline, versioned retrieval/architecture baseline.
+Neptune (formerly DevLaunch) is a Next.js app for exploring codebases: it scans a public repository, maps its structure and dependencies, and layers in AI summaries, chat, and README generation. Signed-in users can save scan history, build a profile, compare scans, and share score cards.
 
-[Phase 1 MongoDB setup](docs/phase-1-mongodb.md) covers local replica-set startup,
-validated metadata, migrations, readiness, and isolated database tests. The current
-analysis UI remains on its existing temporary store until the persistence phase. 
-
-Run `npm test` for unit/integration tests and `npm run test:e2e` for mocked browser
-flows after installing Chromium with `npx playwright install chromium`.
-
-**Repository Intelligence** — Paste any public GitHub URL and get a full structural, technological, and AI-powered analysis in seconds.
-
-Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, and Google Gemini.
+Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, MongoDB/Mongoose, Auth.js, and Google Gemini.
 
 ---
 
 ## Features
 
-- **Automated repo analysis** — downloads a commit-pinned snapshot of a public GitHub repo, records incomplete downloads, and counts files/folders/lines of code
+- **Anonymous repo analysis** — analyze any public GitHub repository without signing in
+- **GitHub sign-in (optional)** — Auth.js GitHub OAuth (`read:user`) for identity and saved data
+- **Scan history** — signed-in scans are stored and can be reopened without re-running Gemini
+- **Profile & dashboard** — profile page, personal dashboard, leaderboard, and community feed/posts
+- **Share cards** — shareable scan cards and downloadable card images
+- **Repo comparison** — compare saved scans for the same repository over time
+- **Automated repo analysis** — downloads a commit-pinned snapshot, records incomplete downloads, and counts files/folders/lines of code
 - **Tech stack detection** — deterministic framework & language identification from config files (`package.json`, `Dockerfile`, etc.)
 - **Interactive structure viewer** — resizable 3-pane explorer with syntax-highlighted code viewer, file search, and inspector sidebar
-- **AI summary** — balanced, critical project overview via Google Gemini
+- **Architecture Map** — interactive TS/JS dependency graph with folder grouping, cycle inspection, and explorer jump
+- **AI summary** — project overview via Google Gemini (with graceful fallback behavior when quota is exhausted)
 - **AI chat** — RAG-style Q&A across your codebase (keyword index → relevant files → Gemini)
 - **README generator** — one-click generation of professional project READMEs
 - **Health insights** — computed scores for health, maintainability, documentation, and architecture
@@ -42,7 +36,9 @@ Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, and Google Gemini.
 | Framework | Next.js 16 (App Router) |
 | UI | React 19, TypeScript, Tailwind CSS 4 |
 | Animation | Motion (Framer Motion v12) |
-| AI | Google Gemini 2.5 Flash (`@google/genai`) |
+| Auth | Auth.js (NextAuth v5, GitHub provider) |
+| Database | MongoDB + Mongoose |
+| AI | Google Gemini (`@google/genai`) |
 | Repository ingestion | GitHub metadata/tree APIs and commit-pinned raw file downloads |
 | Markdown | `react-markdown`, `rehype-highlight`, `remark-gfm` |
 | Icons | Lucide React |
@@ -54,8 +50,10 @@ Built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, and Google Gemini.
 
 ### Prerequisites
 
-- Node.js 20+
-- A [Google Gemini API key](https://aistudio.google.com/apikey) (free tier: 20 requests/day)
+- Node.js 20+ (Node 22 recommended for local MongoDB workflows)
+- A [Google Gemini API key](https://aistudio.google.com/apikey) (free tier works; the app should degrade gracefully when quota is exhausted)
+- MongoDB connection (local replica set or MongoDB Atlas) for sign-in, scan history, profiles, and social features
+- A GitHub OAuth App for local development (`/api/auth/callback/github` callback)
 
 ### Installation
 
@@ -67,14 +65,41 @@ npm install
 
 ### Environment
 
-Copy `.env.example` to `.env` and add your Gemini key:
+Copy `.env.example` to `.env.local` and set the required values:
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
 
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+AUTH_SECRET=your_auth_secret
+AUTH_GITHUB_ID=your_github_oauth_client_id
+AUTH_GITHUB_SECRET=your_github_oauth_client_secret
+MONGODB_URI=your_mongodb_connection_string
+# Optional: override database name
+# MONGODB_DATABASE=neptune
 ```
-GEMINI_API_KEY=your_key_here
+
+Notes:
+- `GEMINI_API_KEY` powers AI summary/chat/README features. Repository scans still work without it.
+- GitHub sign-in uses Auth.js with the GitHub provider and an initial `read:user` scope.
+- Signed-in features (scan history, profile, dashboard data) require a working MongoDB connection.
+- Never expose server secrets with `NEXT_PUBLIC_`.
+
+### Database (Phase 1 foundation)
+
+For local MongoDB setup, migration, readiness checks, and isolated DB tests, see [Phase 1 MongoDB setup](docs/phase-1-mongodb.md).
+
+Quick local flow:
+
+```bash
+docker compose -p devlaunch-db -f compose.mongo.yaml up -d
+docker compose -p devlaunch-db -f compose.mongo.yaml wait mongo-init
+export MONGODB_URI='mongodb://127.0.0.1:27018/?replicaSet=rs0&directConnection=true'
+export MONGODB_DATABASE='reporbit_dev'
+npm run db:migrate -- --apply
+npm run db:check
 ```
 
 ### Development
@@ -96,17 +121,23 @@ npm start
 
 ## Usage
 
-1. **Landing page** — enter any public GitHub URL (or pick a sample repo)
-2. **Analysis** — the server downloads a snapshot, scans, detects tech, computes insights, and builds a search index
-3. **Dashboard** — eight views to explore the result:
+1. **Landing page** — enter any public GitHub URL (or pick a sample repo). Signing in is optional.
+2. **Analysis** — the server downloads a snapshot, scans structure/tech, computes insights, and builds a search index.
+3. **Dashboard** — explore the result:
    - **Overview** — score, file stats, language distribution, quick navigation
    - **Architecture Map** — interactive dependency graph with folder grouping, cycle inspection, and explorer jump
    - **Tech Stack** — languages, frameworks, dependencies, entry points
    - **Project Structure** — interactive file tree with code viewer and inspector
-   - **AI Summary** — auto-generated project summary (requires Gemini)
+   - **AI Summary** — project summary (requires Gemini)
    - **AI Chat** — ask questions about the codebase (requires Gemini)
    - **README Generator** — generate a formatted README (requires Gemini)
    - **Insights** — health scores, dependency analysis, structural metrics
+4. **Signed-in features** (when configured):
+   - **Scan history** — reopen saved scans from `/history`
+   - **Profile** — view your Neptune profile at `/profile`
+   - **Compare** — compare scans at `/compare`
+   - **Leaderboard / dashboard** — community and personal views at `/leaderboard` and `/dashboard`
+   - **Share cards** — public scan cards at `/card/:id`
 
 ---
 
@@ -125,44 +156,66 @@ All routes are under `/api/v1/`:
 | POST | `/analysis/:id/chat` | Ask a question |
 | POST | `/analysis/:id/readme` | Generate README |
 | GET | `/analysis/:id/file?path=` | Read file contents |
+| GET | `/scans` | List signed-in user's saved scans |
+| GET | `/scans/:id` | Get a saved scan (owner only) |
+| GET/POST | `/posts` | Community feed posts |
+| DELETE | `/posts/:id` | Delete own post |
+| GET | `/profile` | Get current profile |
+| PATCH | `/profile` | Update current profile |
+| POST | `/profile/sync` | Sync profile from GitHub |
+| GET | `/cards/:id/image` | Render share-card image |
+
+> Routes that read/write user data require an authenticated session and enforce server-side ownership checks.
 
 ---
 
 ## Project Structure
 
-```
+```text
 app/
-  page.tsx                  # Main client app (landing → analyzing → dashboard)
-  layout.tsx                # Root layout with fonts and ThemeProvider
-  privacy/page.tsx          # Privacy policy
-  terms/page.tsx            # Terms of service
-  api/v1/                   # All API routes
-components/                 # 21 React components + 4 UI primitives
-  landing-page.tsx          # Animated landing with typing terminal, dot grid
-  dashboard.tsx             # Dashboard layout with sidebar routing
-  sidebar.tsx               # Navigation + theme toggle + mobile overlay
-  structure-view.tsx        # 3-pane file explorer + code viewer
-  chat-view.tsx             # AI chat UI
-  readme-view.tsx           # README preview/raw/copy/generate
-  bg-glow.tsx               # Theme-aware background gradient
-  cursor-dots.tsx           # Interactive canvas dot grid
-  typing-terminal.tsx       # Typewriter terminal animation
-  theme-provider.tsx        # Dark/light context + localStorage
-services/                   # 7 backend services
-  analysis.service.ts       # Pipeline orchestrator + store + pruning
-  github.service.ts         # Clone, validate, metadata, cleanup
-  ai.service.ts             # Gemini integration
-  file.service.ts           # File walk, read, count
-  framework.service.ts      # Config-file-based framework detection
-  language.service.ts       # Extension-based language detection
-  repositoryIndex.service.ts # Keyword index for AI chat
+  page.tsx                  # Landing page
+  dashboard/                # Signed-in dashboard
+  scan/                     # Scan flow
+  history/                  # Saved scan history
+  profile/                  # User profile
+  compare/                  # Scan comparison
+  leaderboard/              # Leaderboard view
+  card/[id]/                # Public share card
+  api/v1/                   # API routes (analysis, scans, profile, posts, cards)
+components/                 # UI components (landing, dashboard, profile, views)
+services/                   # Backend services (analysis, GitHub, AI, indexing, etc.)
+lib/                        # Shared server/client utilities (db, auth helpers, scan persistence)
+models/                     # Mongoose models (User, Scan, Post, etc.)
+docs/                       # Deployment, phase, and architecture docs
 ```
 
 ---
 
-## License
+## Development & Verification
 
-MIT
+```bash
+npm run lint
+npm test
+npm run test:e2e   # requires: npx playwright install chromium
+npm run build
+```
+
+Useful checks:
+
+```bash
+npm run db:migrate -- --apply
+npm run db:check
+npm run smoke:db
+npm run evaluate
+```
+
+Deployment status, Docker instructions, release blockers, and verification commands: [Deployment Readiness](docs/deployment.md).
+
+The [feature roadmap](docs/feature-implementation-plan.md) is implemented one phase at a time. [Phase 0 verification](docs/phase-0-verification.md) records patched dependencies, tests, Docker smoke results, and remaining limitations.
+
+[Phase 1 MongoDB setup](docs/phase-1-mongodb.md) covers local replica-set startup, validated metadata, migrations, readiness, and isolated database tests.
+
+---
 
 ## Repository snapshots
 
@@ -287,3 +340,7 @@ explorer handoff. Dagre lays out each displayed page. Client rendering is capped
 to 60 nodes and 180 grouped edges; controls expose zoom, pan, and fit. Display
 limits show a count of relationships outside the current view. The map is an
 interactive dependency view, not a source/runtime execution trace.
+
+## License
+
+MIT
