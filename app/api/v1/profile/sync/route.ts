@@ -31,6 +31,7 @@ export async function POST() {
     updateFields.streakCount = fetchedStreak.streakCount;
     updateFields.bestStreak = Math.max(userDoc.bestStreak ?? 0, fetchedStreak.bestStreak);
     updateFields.githubWeekActivity = fetchedStreak.weekActivity;
+    updateFields.githubHeatmap = fetchedStreak.heatmap;
     updateFields.totalCommits = fetchedStreak.totalCommits;
   }
 

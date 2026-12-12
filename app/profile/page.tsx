@@ -22,6 +22,7 @@ export default async function ProfilePage() {
   let username = session.user.name?.trim() || "GitHub user";
   let name = username;
   let avatarUrl = session.user.image ?? undefined;
+  let coverUrl: string | undefined;
   let profileUrl = `https://github.com/${encodeURIComponent(username)}`;
   let bio: string | undefined;
   let memberSince: string | undefined;
@@ -36,6 +37,7 @@ export default async function ProfilePage() {
   let scanCount = 0;
   let averageScore = 0;
   let topLanguages: string[] = [];
+  let heatmap: Array<{ date: string; level: number }> = [];
   let recentScans: SavedScanSummary[] = [];
   let skillRadar: SkillRadarAxis[] = [];
   let loadError = false;
@@ -56,6 +58,7 @@ export default async function ProfilePage() {
         username = userDoc.username || username;
         name = userDoc.name?.trim() || username;
         avatarUrl = userDoc.avatarUrl || avatarUrl;
+        coverUrl = userDoc.coverUrl || undefined;
         profileUrl = userDoc.profileUrl || `https://github.com/${encodeURIComponent(username)}`;
         bio = userDoc.bio;
         memberSince = userDoc.createdAt?.toISOString();
@@ -69,6 +72,12 @@ export default async function ProfilePage() {
         languageCount = userDoc.languageCount ?? 0;
         if (Array.isArray(userDoc.topLanguages) && userDoc.topLanguages.length > 0) {
           topLanguages = userDoc.topLanguages;
+        }
+        if (Array.isArray(userDoc.githubHeatmap)) {
+          heatmap = userDoc.githubHeatmap.map((d) => ({
+            date: String(d.date),
+            level: Number(d.level) || 0,
+          }));
         }
       }
       scanCount = count;
@@ -114,6 +123,7 @@ export default async function ProfilePage() {
         name,
         username,
         avatarUrl,
+        coverUrl,
         profileUrl,
         bio,
         memberSince,
@@ -134,6 +144,7 @@ export default async function ProfilePage() {
         points: dashboardData.viewer.points,
         committedToday: dashboardData.viewer.committedToday,
         weekActivity: dashboardData.viewer.weekActivity,
+        heatmap,
         recentScans,
         skillRadar,
         loadError,

@@ -92,7 +92,8 @@ async function resolveGitHubStreak(
     cachedWeek.length === 7 &&
     viewerDoc?.githubJoinedAt instanceof Date &&
     typeof viewerDoc?.languageCount === "number" &&
-    Array.isArray(viewerDoc?.topLanguages);
+    Array.isArray(viewerDoc?.topLanguages) &&
+    Array.isArray(viewerDoc?.githubHeatmap);
 
   if (isFresh && viewerDoc) {
     return {
@@ -120,6 +121,7 @@ async function resolveGitHubStreak(
       updateFields.streakCount = fetchedStreak.streakCount;
       updateFields.bestStreak = nextBest;
       updateFields.githubWeekActivity = fetchedStreak.weekActivity;
+      updateFields.githubHeatmap = fetchedStreak.heatmap;
       updateFields.totalCommits = fetchedStreak.totalCommits;
     }
     if (fetchedProfile) {

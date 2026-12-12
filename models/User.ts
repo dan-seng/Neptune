@@ -6,6 +6,7 @@ export interface UserAttrs {
   username: string;
   name?: string;
   avatarUrl?: string;
+  coverUrl?: string;
   profileUrl?: string;
   bio?: string;
   bioCustomized?: boolean;
@@ -23,6 +24,7 @@ export interface UserAttrs {
   lastActiveDate?: Date;
   githubStreakSyncedAt?: Date;
   githubWeekActivity?: boolean[];
+  githubHeatmap?: Array<{ date: string; level: number }>;
   points?: number;
   createdAt?: Date;
   updatedAt?: Date;
@@ -39,6 +41,7 @@ const UserSchema = new Schema<UserAttrs>(
     username: { type: String, required: true, unique: true },
     name: { type: String, trim: true, maxlength: 80 },
     avatarUrl: { type: String },
+    coverUrl: { type: String },
     profileUrl: { type: String },
     bio: { type: String, trim: true, maxlength: 280 },
     bioCustomized: { type: Boolean, default: false },
@@ -56,6 +59,10 @@ const UserSchema = new Schema<UserAttrs>(
     lastActiveDate: { type: Date },
     githubStreakSyncedAt: { type: Date },
     githubWeekActivity: { type: [Boolean], default: undefined },
+    githubHeatmap: {
+      type: [{ _id: false, date: String, level: Number }],
+      default: undefined,
+    },
     points: { type: Number, default: 0 },
   },
   { timestamps: true, collection: "neptune_users" }
@@ -63,7 +70,7 @@ const UserSchema = new Schema<UserAttrs>(
 
 if (
   models.User &&
-  (models.User.collection.name !== "neptune_users" || !models.User.schema.path("topLanguages"))
+  (models.User.collection.name !== "neptune_users" || !models.User.schema.path("githubHeatmap"))
 ) {
   deleteModel("User");
 }
